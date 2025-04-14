@@ -14,6 +14,19 @@ class MealyState(AutomatonState, Generic[InputType, OutputType]):
         self.transitions : Dict[InputType, MealyState] = dict()
         self.output_fun : Dict[InputType, OutputType] = dict()
 
+class LSharpState(MealyState):
+  def __init__(self, state_id):
+    super().__init__(state_id)
+    self.is_base = False
+    self.is_frontier = False
+    self.is_identified = None
+
+class LearningTreeState(MealyState):
+  def __init__(self, state_id):
+    super().__init__(state_id)
+    self.is_base = False
+    self.is_frontier = False
+    self.is_complete = False
 
 class MealyMachine(DeterministicAutomaton[MealyState[InputType, OutputType]]):
 

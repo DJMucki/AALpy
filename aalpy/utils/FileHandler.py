@@ -7,7 +7,7 @@ from pydot import Dot, Node, Edge
 
 from aalpy.automata import Dfa, MooreMachine, Mdp, Onfsm, MealyState, DfaState, MooreState, MealyMachine, \
     MdpState, StochasticMealyMachine, StochasticMealyState, OnfsmState, MarkovChain, McState, Sevpa, SevpaState, \
-    SevpaTransition, Vpa, VpaState, VpaTransition
+    SevpaTransition, Vpa, VpaState, VpaTransition, LSharpState, LearningTreeState
 
 file_types = ['dot', 'png', 'svg', 'pdf', 'string']
 automaton_types = {Dfa: 'dfa', MealyMachine: 'mealy', MooreMachine: 'moore', Mdp: 'mdp',
@@ -30,6 +30,11 @@ def _get_node(state, automaton_type):
             return Node(state.state_id, label=_wrap_label(state.state_id), shape='doublecircle')
         return Node(state.state_id, label=_wrap_label(state.state_id))
     if automaton_type == 'mealy':
+        if isinstance(state, LSharpState) or isinstance(state, LearningTreeState):
+            if state.is_base:
+                return Node(state.state_id, label=_wrap_label(state.state_id), style='filled' , color='gold')
+            if state.is_frontier:
+                return Node(state.state_id, label=_wrap_label(state.state_id), style='filled' , color='Red')
         return Node(state.state_id, label=_wrap_label(state.state_id))
     if automaton_type == 'moore':
         return Node(state.state_id, label=_wrap_label(f'{state.state_id}|{state.output}'), shape='record',
