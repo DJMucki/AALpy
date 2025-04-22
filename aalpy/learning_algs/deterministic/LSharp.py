@@ -100,7 +100,7 @@ class LearningTree(MealyMachine):
     assert f_state.is_frontier or f_state.is_base
 
     # Check if known
-    if known := self.apartness_dict.get(f_state, b_state)
+    if known := self.apartness_dict.get(f_state, b_state):
       return known
 
     # Calculate if apart
