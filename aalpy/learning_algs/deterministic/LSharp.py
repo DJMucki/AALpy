@@ -68,7 +68,7 @@ class LearningTree(MealyMachine):
 
   def access(self, state):
     if state is self.initial_state:
-      return ()
+      return tuple()
     else:
       path = self.get_shortest_path(self.initial_state, state)
       return path
