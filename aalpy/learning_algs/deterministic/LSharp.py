@@ -237,29 +237,33 @@ class LearningTree(MealyMachine):
   def rule3(self, sul: SUL, eq_oracle: Oracle):
     for f_state in self.frontier:
       if not f_state.transitions: continue
-      try:
-        self.identified_dict[f_state]
-      except KeyError:
-        not_apart = []
-        for b_state in self.base:
-          if not self.apart(b_state, f_state, eq_oracle.alphabet):
-            not_apart.append(b_state)
+      if f_state in self.identified_dict: continue
 
-        if len(not_apart) == 1:
-          self.identified_dict[f_state] = not_apart.pop()
-        elif len(not_apart) > 1:
-          b_state_0 = not_apart[0]
-          b_state_1 = not_apart[1]
-          witness = self.apart(b_state_0, b_state_1, eq_oracle.alphabet)
+      not_apart_b_states = []
+      for b_state in self.base:
+        if not self.apart(b_state, f_state, eq_oracle.alphabet):
+          not_apart_b_states.append(b_state)
 
-          io_response = sul.io_query(self.access(f_state) + tuple(witness))
-          self.add_edges(io_response)
+      # isolated
+      if len(not_apart_b_states) == 0: continue
 
-          if len(not_apart) == 2:
-            if not self.apart(b_state_0, f_state, eq_oracle.alphabet):
-              self.identified_dict[f_state] = b_state_0
-            else:
-              self.identified_dict[f_state] = b_state_1
+      # identified
+      if len(not_apart_b_states) == 1:
+        self.identified_dict[f_state] = not_apart_b_states.pop()
+
+      # learn
+      b_state_0 = not_apart_b_states[0]
+      b_state_1 = not_apart_b_states[1]
+      witness = self.apart(b_state_0, b_state_1, eq_oracle.alphabet)
+
+      io_response = sul.io_query(self.access(f_state) + tuple(witness))
+      self.add_edges(io_response)
+
+      if len(not_apart_b_states) == 2:
+        if not self.apart(b_state_0, f_state, eq_oracle.alphabet):
+          self.identified_dict[f_state] = b_state_0
+        else:
+          self.identified_dict[f_state] = b_state_1
 
   def rule4(self, sul: SUL, eq_oracle: Oracle):
     hypothesis = self.build_hypothesis(eq_oracle.alphabet)
