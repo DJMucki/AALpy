@@ -103,20 +103,6 @@ class LearningTree(MealyMachine):
   def add_edges(self, new_edges):
     curr_state = self.initial_state
     for i_str, o_str in new_edges:
-
-      # Remove apart relations
-      if curr_state.is_base:
-        for apart_dict in self.apartness_dict.values():
-          apart_dict.pop(curr_state, None)
-        self.identified_dict = {
-          f_state: b_state for f_state, b_state in self.identified_dict.items() if b_state is not curr_state}
-      if curr_state.is_frontier:
-        self.identified_dict.pop(curr_state, None)
-        try:
-          self.apartness_dict[curr_state].clear()
-        except KeyError:
-          pass
-
       if i_str not in curr_state.output_fun:
         # New edge
         n_state = self.add_state()
