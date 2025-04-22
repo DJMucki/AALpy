@@ -13,7 +13,6 @@ logging.basicConfig(
     level=logging.CRITICAL,
     format='%(message)s'
 )
-logger = logging.getLogger("LearningTree")
 
 # Brainstorm make list prioritize then implement
 # Count the queries
@@ -23,7 +22,6 @@ logger = logging.getLogger("LearningTree")
 
 class LearningTree(MealyMachine):
   def __init__(self):
-    logger.debug("[INIT]\tInitializing LearningTree")
     self.id_count = -1
     self.base = set()
     self.frontier = set()
@@ -33,35 +31,28 @@ class LearningTree(MealyMachine):
     initial_state = LearningTreeState(self.get_id())
     self.add_to_base(initial_state)
     super().__init__(initial_state, [initial_state])
-    logger.debug("[INIT]\tLearningTree initialized")
 
   def visualize(self, path='LearnedModel', file_type='pdf', display_same_state_transitions=True):
     MealyMachine(self.initial_state, self.states).visualize(path, file_type, display_same_state_transitions)
 
   def access(self, state):
-    logger.debug(f"[ACCESS]\tAccess path requested for state: {state.state_id}")
     if state is self.initial_state:
-      logger.debug(f"[ACCESS]\tAccess path: ()")
       return ()
     else:
       path = self.get_shortest_path(self.initial_state, state)
-      logger.debug(f"[ACCESS]\tAccess path: {path}")
       return path
 
   def get_id(self):
     self.id_count += 1
     new_id = f's{self.id_count}'
-    logger.debug(f"[ID]\tGenerated new state ID: {new_id}")
     return new_id
 
   def add_state(self):
     state = LearningTreeState(self.get_id())
     self.states.append(state)
-    logger.debug(f"[ADD]\tAdded new state: {state.state_id}")
     return state
 
   def add_to_base(self, b_state):
-    logger.debug(f"[BASE]\tAdding state to base: {b_state.state_id}")
     self.base.add(b_state)
     b_state.is_base = True
 
@@ -70,23 +61,19 @@ class LearningTree(MealyMachine):
 
     for f_state in b_state.transitions.values():
       self.add_to_frontier(f_state)
-    logger.debug(f"[BASE]\tState {b_state.state_id} added to base")
 
   def add_to_frontier(self, state):
     self.frontier.add(state)
     self.apartness_dict[state] = {}
     state.is_frontier = True
-    logger.debug(f"[FRONTIER]\tAdded state to frontier: {state.state_id}")
 
   def apart(self, b_state, f_state, alphabet):
-    logger.debug(f"[APART]\tChecking apartness: base={b_state.state_id}, frontier={f_state.state_id}")
     assert b_state.is_base
     assert f_state.is_frontier or f_state.is_base
 
     # Check if known
     try:
       result = self.apartness_dict[f_state][b_state]
-      logger.debug(f"[APART]\tApartness cached: {result}")
       return result
     except KeyError:
       pass
@@ -105,18 +92,15 @@ class LearningTree(MealyMachine):
           if o1 != o2:
             # Save in apart list
             self.apartness_dict.setdefault(f_state, {})[b_state] = new_prefix
-            logger.debug(f"[APART]\tStates are apart via: {new_prefix}")
             return new_prefix
           else:
             next_s1 = curr_s1.transitions[i]
             next_s2 = curr_s2.transitions[i]
             if (next_s1, next_s2) not in visited:
               to_explore.append((next_s1, next_s2, new_prefix))
-    logger.debug("[APART]\tStates are not apart")
     return None
 
   def add_edges(self, new_edges):
-    logger.debug(f"[ADD_EDGE]\tAdding edges: {new_edges}")
     curr_state = self.initial_state
     for i_str, o_str in new_edges:
 
@@ -140,7 +124,6 @@ class LearningTree(MealyMachine):
         curr_state.transitions[i_str] = n_state
         if curr_state.is_base:
           self.add_to_frontier(n_state)
-        logger.debug(f"[ADD_EDGE]\tAdded edge: {curr_state.state_id} --{i_str}/{o_str}--> {n_state.state_id}")
       else:
         # Old edge (Check correctness)
         assert curr_state.output_fun[i_str] == o_str
@@ -148,7 +131,6 @@ class LearningTree(MealyMachine):
       curr_state = curr_state.transitions[i_str]
 
   def build_hypothesis(self, alphabet):
-    logger.debug("[HYPOTHESIS]\tBuilding hypothesis...")
     equiv_states = {} # {tree_state : hypothesis_state}
     states_to_link = {} # {tree_state : {tree_state : letter}}
     count = 0
@@ -156,7 +138,6 @@ class LearningTree(MealyMachine):
     def add_edge(state_from, letter, output, state_to):
       state_from.transitions[letter] = state_to
       state_from.output_fun[letter] = output
-      logger.debug(f"[HYPOTHESIS]\tEdge added in hypothesis: {state_from.state_id} --{letter}/{output}--> {state_to.state_id}")
 
     i_state = MealyState(f's{count}')
     hypothesis = MealyMachine(i_state, [i_state])
@@ -207,10 +188,8 @@ class LearningTree(MealyMachine):
 
     for state in hypothesis.states:
       if len(state.output_fun) != len(alphabet):
-        logger.warning(f"[HYPOTHESIS]\tIncomplete transitions in state {state.state_id}")
         assert False
 
-    logger.debug("[HYPOTHESIS]\tHypothesis built successfully")
     return hypothesis
 
   def rule1(self, eq_oracle: Oracle):
