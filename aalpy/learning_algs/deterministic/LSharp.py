@@ -25,8 +25,8 @@ class LearningTree(MealyMachine):
   def __init__(self):
     logger.debug("[INIT]\tInitializing LearningTree")
     self.id_count = -1
-    self.base = []
-    self.frontier = []
+    self.base = set()
+    self.frontier = set()
     self.identified_dict = {} # {f_state : b_state}
     self.apartness_dict = {} # {f_state : {b_state : witness}}
 
@@ -62,19 +62,18 @@ class LearningTree(MealyMachine):
 
   def add_to_base(self, b_state):
     logger.debug(f"[BASE]\tAdding state to base: {b_state.state_id}")
-    self.base.append(b_state)
-    try:
-      self.frontier.remove(b_state)
-    except ValueError:
-      logger.debug(f"[BASE]\tState {b_state.state_id} not in frontier")
+    self.base.add(b_state)
     b_state.is_base = True
+
+    self.frontier.discard(b_state)
     b_state.is_frontier = False
+
     for f_state in b_state.transitions.values():
       self.add_to_frontier(f_state)
     logger.debug(f"[BASE]\tState {b_state.state_id} added to base")
 
   def add_to_frontier(self, state):
-    self.frontier.append(state)
+    self.frontier.add(state)
     self.apartness_dict[state] = {}
     state.is_frontier = True
     logger.debug(f"[FRONTIER]\tAdded state to frontier: {state.state_id}")
