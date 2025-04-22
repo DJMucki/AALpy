@@ -312,8 +312,8 @@ class VendingMachineSUL(SUL):
 # with open("/home/mucki/Repos/qs-ss24/assignment_3/black_box_impl/vending_machine_tamim.pickle", 'rb') as f:
 #   model = pickle.load(f)
 
-alphabet = ['A', 'B', 'C', 'D', 'E', 'F']
-mealy = generate_random_mealy_machine(100, input_alphabet=alphabet, output_alphabet=['a', 'b', 'c', 'd', 'e', 'f'])
+alphabet = ['A', 'B'] # , 'C', 'D', 'E', 'F'
+mealy = generate_random_mealy_machine(10, input_alphabet=alphabet, output_alphabet=['a', 'b']) #, 'c', 'd', 'e', 'f'
 sul_mealy = AutomatonSUL(mealy)
 
 # sul = VendingMachineSUL(model)
