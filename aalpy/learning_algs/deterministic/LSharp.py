@@ -124,19 +124,21 @@ class LearningTree(MealyMachine):
 
   def add_edges(self, new_edges):
     curr_state = self.initial_state
-    for i_str, o_str in new_edges:
-      if i_str not in curr_state.output_fun:
-        # New edge
-        n_state = self.add_state()
-        curr_state.output_fun[i_str] = o_str
-        curr_state.transitions[i_str] = n_state
-        if curr_state.is_base:
-          self.add_to_frontier(n_state)
-      else:
-        # Old edge (Check correctness)
-        assert curr_state.output_fun[i_str] == o_str
+    for i_letter, o_letter in new_edges:
 
-      curr_state = curr_state.transitions[i_str]
+      # Check if it is an existing edge
+      if i_letter in curr_state.output_fun:
+        assert curr_state.output_fun[i_letter] == o_letter
+        continue
+
+      # New edge
+      n_state = self.grow_new_state()
+      curr_state.output_fun[i_letter] = o_letter
+      curr_state.transitions[i_letter] = n_state
+      if curr_state.is_base:
+        self.add_to_frontier(n_state)
+
+      curr_state = n_state
 
   def build_hypothesis(self, alphabet):
     equiv_states = {} # {tree_state : hypothesis_state}
