@@ -14,6 +14,35 @@ logging.basicConfig(
     format='%(message)s'
 )
 
+class SymmetricMatrix:
+  def __init__(self):
+    self._data = {}
+
+  def _key(self, a, b):
+    return frozenset([a, b])
+
+  def set(self, a, b, value):
+    self._data[self._key(a, b)] = value
+
+  def get(self, a, b, default=None):
+    return self._data.get(self._key(a, b), default)
+
+  def remove(self, a, b):
+    self._data.pop(self._key(a, b), None)
+
+  def __contains__(self, pair):
+    a, b = pair
+    return self._key(a, b) in self._data
+
+  def items(self):
+    return self._data.items()
+
+  def count_keys_with(self, element):
+    return sum(1 for key in self._data if element in key)
+
+  def __str__(self):
+    return str(self._data)
+
 # Brainstorm make list prioritize then implement
 # Count the queries
 # Writing
@@ -26,7 +55,7 @@ class LearningTree(MealyMachine):
     self.base = set()
     self.frontier = set()
     self.identified_dict = {} # {f_state : b_state}
-    self.apartness_dict = {} # {f_state : {b_state : witness}}
+    self.apartness_dict = SymmetricMatrix() # {(state_a, state_b) : witness}
 
     initial_state = LearningTreeState(self.get_id())
     self.add_to_base(initial_state)
@@ -64,7 +93,6 @@ class LearningTree(MealyMachine):
 
   def add_to_frontier(self, state):
     self.frontier.add(state)
-    self.apartness_dict[state] = {}
     state.is_frontier = True
 
   def apart(self, b_state, f_state, alphabet):
@@ -72,11 +100,8 @@ class LearningTree(MealyMachine):
     assert f_state.is_frontier or f_state.is_base
 
     # Check if known
-    try:
-      result = self.apartness_dict[f_state][b_state]
-      return result
-    except KeyError:
-      pass
+    if known := self.apartness_dict.get(f_state, b_state)
+      return known
 
     # Calculate if apart
     visited = set()
@@ -91,7 +116,7 @@ class LearningTree(MealyMachine):
           new_prefix = prefix + [i]
           if o1 != o2:
             # Save in apart list
-            self.apartness_dict.setdefault(f_state, {})[b_state] = new_prefix
+            self.apartness_dict.set(f_state, b_state, new_prefix)
             return new_prefix
           else:
             next_s1 = curr_s1.transitions[i]
@@ -183,7 +208,7 @@ class LearningTree(MealyMachine):
       if not f_state.transitions: continue
 
       # Check if f_state is isolated
-      if len(self.base) - len(self.apartness_dict[f_state]) == 0:
+      if len(self.base) - self.apartness_dict.count_keys_with(f_state) == 0:
         self.add_to_base(f_state)
         continue
 
@@ -192,7 +217,7 @@ class LearningTree(MealyMachine):
         self.apart(b_state, f_state, eq_oracle.alphabet)
 
       # Check if f_state is isolated
-      if len(self.base) - len(self.apartness_dict[f_state]) == 0:
+      if len(self.base) - self.apartness_dict.count_keys_with(f_state) == 0:
         self.add_to_base(f_state)
 
   def rule2(self, sul: SUL, eq_oracle: Oracle):
