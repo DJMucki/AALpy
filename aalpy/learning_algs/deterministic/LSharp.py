@@ -50,7 +50,9 @@ class SymmetricMatrix:
 #   Write about what we are talking, optimisations - what I have implemented/ what I have not implementedke
 
 class LearningTree(MealyMachine):
-  def __init__(self):
+  def __init__(self, sul: SUL, eq_oracle: Oracle):
+    self.eq_oracle = eq_oracle
+    self.SUL = sul
     self.id_count = -1
     self.base = set()
     self.frontier = set()
@@ -203,26 +205,21 @@ class LearningTree(MealyMachine):
 
     return hypothesis
 
-  def rule1(self, eq_oracle: Oracle):
+  def rule1(self):
     for f_state in self.frontier:
       if not f_state.transitions: continue
 
-      # Check if f_state is isolated
-      if len(self.base) - self.apartness_dict.count_keys_with(f_state) == 0:
-        self.add_to_base(f_state)
-        continue
-
-      # Update apartness table
+      # Update apartness
       for b_state in self.base:
-        self.apart(b_state, f_state, eq_oracle.alphabet)
+        self.apart(b_state, f_state, self.eq_oracle.alphabet)
 
       # Check if f_state is isolated
       if len(self.base) - self.apartness_dict.count_keys_with(f_state) == 0:
         self.add_to_base(f_state)
 
-  def rule2(self, sul: SUL, eq_oracle: Oracle):
+  def rule2(self):
     for b_state in self.base:
-      difference = set(eq_oracle.alphabet) - set(b_state.transitions.keys())
+      difference = set(self.eq_oracle.alphabet) - set(b_state.transitions.keys())
 
       # Check for missing edge
       if len(difference) <= 0: continue
@@ -231,17 +228,17 @@ class LearningTree(MealyMachine):
       access = self.access(b_state)
       for letter in difference:
         input_seq = access + (letter,)
-        io_response = sul.io_query(input_seq)
+        io_response = self.SUL.io_query(input_seq)
         self.add_edges(io_response)
 
-  def rule3(self, sul: SUL, eq_oracle: Oracle):
+  def rule3(self):
     for f_state in self.frontier:
       if not f_state.transitions: continue
       if f_state in self.identified_dict: continue
 
       not_apart_b_states = []
       for b_state in self.base:
-        if not self.apart(b_state, f_state, eq_oracle.alphabet):
+        if not self.apart(b_state, f_state, self.eq_oracle.alphabet):
           not_apart_b_states.append(b_state)
 
       # isolated
@@ -254,36 +251,36 @@ class LearningTree(MealyMachine):
       # learn
       b_state_0 = not_apart_b_states[0]
       b_state_1 = not_apart_b_states[1]
-      witness = self.apart(b_state_0, b_state_1, eq_oracle.alphabet)
+      witness = self.apart(b_state_0, b_state_1, self.eq_oracle.alphabet)
 
-      io_response = sul.io_query(self.access(f_state) + tuple(witness))
+      io_response = self.SUL.io_query(self.access(f_state) + tuple(witness))
       self.add_edges(io_response)
 
       if len(not_apart_b_states) == 2:
-        if not self.apart(b_state_0, f_state, eq_oracle.alphabet):
+        if not self.apart(b_state_0, f_state, self.eq_oracle.alphabet):
           self.identified_dict[f_state] = b_state_0
         else:
           self.identified_dict[f_state] = b_state_1
 
-  def rule4(self, sul: SUL, eq_oracle: Oracle):
-    hypothesis = self.build_hypothesis(eq_oracle.alphabet)
-    cex = eq_oracle.find_cex(hypothesis)
+  def rule4(self):
+    hypothesis = self.build_hypothesis(self.eq_oracle.alphabet)
+    cex = self.eq_oracle.find_cex(hypothesis)
 
     if not cex:
       return hypothesis
 
-    self.add_edges(sul.io_query(cex))
+    self.add_edges(self.SUL.io_query(cex))
     return None
 
 def run_Lsharp(sul: SUL, eq_oracle: Oracle):
   start_time = time.time()
-  l_tree = LearningTree()
+  l_tree = LearningTree(sul, eq_oracle)
   while True:
-    l_tree.rule1(eq_oracle)
-    l_tree.rule2(sul, eq_oracle)
-    l_tree.rule3(sul, eq_oracle)
+    l_tree.rule1()
+    l_tree.rule2()
+    l_tree.rule3()
 
-    hypothesis = l_tree.rule4(sul, eq_oracle)
+    hypothesis = l_tree.rule4()
     if hypothesis:
       total_time = time.time() - start_time
       print(f'Total time: {total_time}')
