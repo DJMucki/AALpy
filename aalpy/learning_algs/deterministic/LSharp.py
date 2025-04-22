@@ -78,7 +78,7 @@ class LearningTree(MealyMachine):
     new_id = f's{self.id_count}'
     return new_id
 
-  def add_state(self):
+  def grow_new_state(self):
     state = LearningTreeState(self.get_id())
     self.states.append(state)
     return state
