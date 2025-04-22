@@ -1,5 +1,3 @@
-
-
 import time
 import dill as pickle
 from abc import abstractmethod, ABC
@@ -216,105 +214,88 @@ class LearningTree(MealyMachine):
     logger.debug("[HYPOTHESIS]\tHypothesis built successfully")
     return hypothesis
 
-l_tree = LearningTree()
+  def rule1(self, eq_oracle: Oracle):
+    for f_state in self.frontier:
+      if not f_state.transitions: continue
 
-def rule1(eq_oracle: Oracle):
-  change = False
-  for f_state in l_tree.frontier:
-    if not f_state.transitions: continue
+      # Check if f_state is isolated
+      if len(self.base) - len(self.apartness_dict[f_state]) == 0:
+        self.add_to_base(f_state)
+        continue
 
-    # Check if f_state is isolated
-    if len(l_tree.base) - len(l_tree.apartness_dict[f_state]) == 0:
-      l_tree.add_to_base(f_state)
-      change = True
-      continue
+      # Update apartness table
+      for b_state in self.base:
+        self.apart(b_state, f_state, eq_oracle.alphabet)
 
-    # Update apartness table
-    for b_state in l_tree.base:
-      l_tree.apart(b_state, f_state, eq_oracle.alphabet)
+      # Check if f_state is isolated
+      if len(self.base) - len(self.apartness_dict[f_state]) == 0:
+        self.add_to_base(f_state)
 
-    # Check if f_state is isolated
-    if len(l_tree.base) - len(l_tree.apartness_dict[f_state]) == 0:
-      l_tree.add_to_base(f_state)
-      change = True
+  def rule2(self, sul: SUL, eq_oracle: Oracle):
+    for b_state in self.base:
+      difference = set(eq_oracle.alphabet) - set(b_state.transitions.keys())
 
-  return change
+      # Check for missing edge
+      if len(difference) <= 0: continue
 
-def rule2(sul: SUL, eq_oracle: Oracle):
-  change = False
-  for b_state in l_tree.base:
-    difference = set(eq_oracle.alphabet) - set(b_state.transitions.keys())
+      # Add missing edges
+      access = self.access(b_state)
+      for letter in difference:
+        input_seq = access + (letter,)
+        io_response = sul.io_query(input_seq)
+        self.add_edges(io_response)
 
-    # Check for missing edge
-    if len(difference) <= 0: continue
+  def rule3(self, sul: SUL, eq_oracle: Oracle):
+    for f_state in self.frontier:
+      if not f_state.transitions: continue
+      try:
+        self.identified_dict[f_state]
+      except KeyError:
+        not_apart = []
+        for b_state in self.base:
+          if not self.apart(b_state, f_state, eq_oracle.alphabet):
+            not_apart.append(b_state)
 
-    # Add missing edges
-    change = True
-    access = l_tree.access(b_state)
-    for letter in difference:
-      input_seq = access + (letter,)
-      io_response = sul.io_query(input_seq)
-      l_tree.add_edges(io_response)
+        if len(not_apart) == 1:
+          self.identified_dict[f_state] = not_apart.pop()
+        elif len(not_apart) > 1:
+          b_state_0 = not_apart[0]
+          b_state_1 = not_apart[1]
+          witness = self.apart(b_state_0, b_state_1, eq_oracle.alphabet)
 
-  return change
+          io_response = sul.io_query(self.access(f_state) + tuple(witness))
+          self.add_edges(io_response)
 
-def rule3(sul: SUL, eq_oracle: Oracle):
-  change = False
-  for f_state in l_tree.frontier:
-    if not f_state.transitions: continue
-    try:
-      l_tree.identified_dict[f_state]
-    except KeyError:
-      not_apart = []
-      for b_state in l_tree.base:
-        if not l_tree.apart(b_state, f_state, eq_oracle.alphabet):
-          not_apart.append(b_state)
+          if len(not_apart) == 2:
+            if not self.apart(b_state_0, f_state, eq_oracle.alphabet):
+              self.identified_dict[f_state] = b_state_0
+            else:
+              self.identified_dict[f_state] = b_state_1
 
-      if len(not_apart) == 1:
-        l_tree.identified_dict[f_state] = not_apart.pop()
-      elif len(not_apart) > 1:
-        change = True
-        b_state_0 = not_apart[0]
-        b_state_1 = not_apart[1]
-        witness = l_tree.apart(b_state_0, b_state_1, eq_oracle.alphabet)
+  def rule4(self, sul: SUL, eq_oracle: Oracle):
+    hypothesis = self.build_hypothesis(eq_oracle.alphabet)
+    cex = eq_oracle.find_cex(hypothesis)
 
-        io_response = sul.io_query(l_tree.access(f_state) + tuple(witness))
-        l_tree.add_edges(io_response)
+    if not cex:
+      return hypothesis
 
-        if len(not_apart) == 2:
-          if not l_tree.apart(b_state_0, f_state, eq_oracle.alphabet):
-            l_tree.identified_dict[f_state] = b_state_0
-          else:
-            l_tree.identified_dict[f_state] = b_state_1
-  return change
-
-def rule4(sul: SUL, eq_oracle: Oracle):
-  hypothesis = l_tree.build_hypothesis(eq_oracle.alphabet)
-  cex = eq_oracle.find_cex(hypothesis)
-
-  if not cex:
-    return hypothesis
-
-  l_tree.add_edges(sul.io_query(cex))
-  return None
+    self.add_edges(sul.io_query(cex))
+    return None
 
 def run_Lsharp(sul: SUL, eq_oracle: Oracle):
   start_time = time.time()
+  l_tree = LearningTree()
   while True:
-    r1_change = rule1(eq_oracle)
-    r2_change = rule2(sul, eq_oracle)
-    # r3_change = rule3(sul, eq_oracle)
+    l_tree.rule1(eq_oracle)
+    l_tree.rule2(sul, eq_oracle)
+    l_tree.rule3(sul, eq_oracle)
 
-    if not r1_change and not r2_change:# and not r3_change:
-      hypothesis = rule4(sul, eq_oracle)
-      if hypothesis:
-        total_time = time.time() - start_time
-        print(f'Total time: {total_time}')
-        return hypothesis
+    hypothesis = l_tree.rule4(sul, eq_oracle)
+    if hypothesis:
+      total_time = time.time() - start_time
+      print(f'Total time: {total_time}')
+      return hypothesis
 
-
-
-# interface that all loaded implementations implement
 class AbstractVendingMachine(ABC):
 
     @abstractmethod
