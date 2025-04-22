@@ -98,33 +98,28 @@ class LearningTree(MealyMachine):
     state.is_frontier = True
 
   def apart(self, b_state, f_state, alphabet):
-    assert b_state.is_base
-    assert f_state.is_frontier or f_state.is_base
-
     # Check if known
     if known := self.apartness_dict.get(f_state, b_state):
       return known
 
-    # Calculate if apart
-    visited = set()
+    # Calculate if apart. Code taken from aalpy codebase and modified
     to_explore = [(b_state, f_state, [])]
     while to_explore:
       (curr_s1, curr_s2, prefix) = to_explore.pop(0)
-      visited.add((curr_s1, curr_s2))
-      for i in alphabet:
-        if i in curr_s1.transitions and i in curr_s2.transitions:
-          o1 = self.output_step(curr_s1, i)
-          o2 = self.output_step(curr_s2, i)
-          new_prefix = prefix + [i]
+      for letter in alphabet:
+        if letter in curr_s1.transitions and letter in curr_s2.transitions:
+          o1 = self.output_step(curr_s1, letter)
+          o2 = self.output_step(curr_s2, letter)
+          new_prefix = prefix + [letter]
           if o1 != o2:
-            # Save in apart list
+            # Save in apartness_dict
             self.apartness_dict.set(f_state, b_state, new_prefix)
             return new_prefix
           else:
-            next_s1 = curr_s1.transitions[i]
-            next_s2 = curr_s2.transitions[i]
-            if (next_s1, next_s2) not in visited:
-              to_explore.append((next_s1, next_s2, new_prefix))
+            next_s1 = curr_s1.transitions[letter]
+            next_s2 = curr_s2.transitions[letter]
+            to_explore.append((next_s1, next_s2, new_prefix))
+
     return None
 
   def add_edges(self, new_edges):
