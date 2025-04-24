@@ -110,8 +110,8 @@ class LearningTree(MealyMachine):
 
   def apart(self, state_0, state_1):
     # Check if known
-    if known := self.apartness_dict.get(f_state, b_state):
     if known := self.apartness_dict.get(state_1, state_0):
+      logger.info(f"{state_0.state_id} # {state_1.state_id} : {known}")
       return known
 
     # Calculate if apart. Code taken from aalpy codebase and modified
@@ -125,8 +125,8 @@ class LearningTree(MealyMachine):
           new_prefix = prefix + [letter]
           if o1 != o2:
             # Save in apartness_dict
-            self.apartness_dict.set(f_state, b_state, new_prefix)
             self.apartness_dict.set(state_1, state_0, new_prefix)
+            logger.info(f"{state_0.state_id} # {state_1.state_id} : {new_prefix}")
             return new_prefix
           else:
             next_s1 = curr_s1.transitions[letter]
@@ -152,6 +152,11 @@ class LearningTree(MealyMachine):
         self.add_to_frontier(n_state)
 
       curr_state = n_state
+
+  def add_edge(self, state_from, i_letter, o_letter, state_to):
+    logger.info(f"{state_from.state_id} : {i_letter}{o_letter} : {state_to.state_id}")
+    state_from.transitions[i_letter] = state_to
+    state_from.output_fun[i_letter] = o_letter
 
   def build_hypothesis(self, alphabet):
     equiv_states = {} # {tree_state : hypothesis_state}
