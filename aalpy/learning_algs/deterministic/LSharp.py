@@ -147,8 +147,7 @@ class LearningTree(MealyMachine):
 
       # New edge
       n_state = self.grow_new_state()
-      curr_state.output_fun[i_letter] = o_letter
-      curr_state.transitions[i_letter] = n_state
+      self.add_edge(curr_state, i_letter, o_letter, n_state)
       if curr_state.is_base:
         self.add_to_frontier(n_state)
 
