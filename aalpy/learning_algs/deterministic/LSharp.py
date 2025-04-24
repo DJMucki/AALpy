@@ -108,13 +108,14 @@ class LearningTree(MealyMachine):
     self.frontier.add(state)
     state.is_frontier = True
 
-  def apart(self, b_state, f_state):
+  def apart(self, state_0, state_1):
     # Check if known
     if known := self.apartness_dict.get(f_state, b_state):
+    if known := self.apartness_dict.get(state_1, state_0):
       return known
 
     # Calculate if apart. Code taken from aalpy codebase and modified
-    to_explore = [(b_state, f_state, [])]
+    to_explore = [(state_0, state_1, [])]
     while to_explore:
       (curr_s1, curr_s2, prefix) = to_explore.pop(0)
       for letter in self.eq_oracle.alphabet:
@@ -125,6 +126,7 @@ class LearningTree(MealyMachine):
           if o1 != o2:
             # Save in apartness_dict
             self.apartness_dict.set(f_state, b_state, new_prefix)
+            self.apartness_dict.set(state_1, state_0, new_prefix)
             return new_prefix
           else:
             next_s1 = curr_s1.transitions[letter]
