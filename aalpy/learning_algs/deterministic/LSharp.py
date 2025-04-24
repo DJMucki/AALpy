@@ -222,12 +222,12 @@ class LearningTree(MealyMachine):
     return hypothesis
 
   def rule1(self):
-    for f_state in self.frontier:
+    for f_state in self.frontier.copy():
       if not f_state.transitions: continue
 
       # Update apartness
       for b_state in self.base:
-        self.apart(b_state, f_state, self.eq_oracle.alphabet)
+        self.apart(b_state, f_state)
 
       # Check if f_state is isolated
       if len(self.base) - self.apartness_dict.count_keys_with(f_state) == 0:
