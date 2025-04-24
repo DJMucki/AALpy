@@ -166,19 +166,17 @@ class LearningTree(MealyMachine):
     def add_edge(state_from, letter, output, state_to):
       state_from.transitions[letter] = state_to
       state_from.output_fun[letter] = output
+    states_to_link = {} # {tuple(state_from, state_to) : [letter_1, letter_2, ...]}
+    id_count = 0
+    first_state = MealyState(f's{id_count}')
+    hypothesis = MealyMachine(first_state, [first_state])
+    equiv_states[self.initial_state] = first_state
+    states_to_copy = [self.initial_state]
 
-    i_state = MealyState(f's{count}')
-    hypothesis = MealyMachine(i_state, [i_state])
-    equiv_states[self.initial_state] = i_state
+    while states_to_copy:
+      current_state = states_to_copy.pop()
 
-    missing_states = [self.initial_state]
-    while True:
-      if not missing_states:
-        break
-
-      curr_t_state = missing_states.pop()
-
-      for letter, t_state in curr_t_state.transitions.items():
+      for i_letter, next_state in current_state.transitions.items():
         state_to = None
         if t_state.is_base:
           count += 1
@@ -187,32 +185,35 @@ class LearningTree(MealyMachine):
           equiv_states[t_state] = new_h_state
           hypothesis.states.append(new_h_state)
           state_to = new_h_state
+        if next_state.is_base:
+          id_count += 1
+          new_state = MealyState(f's{id_count}')
+          states_to_copy.append(next_state)
+          equiv_states[next_state] = new_state
+          hypothesis.states.append(new_state)
+          state_to = new_state
+        elif next_state in self.identified_dict:
+          identified_state = self.identified_dict[next_state]
+          try:
+            state_to = equiv_states[identified_state]
+          except KeyError:
+            states_to_link.setdefault((current_state, identified_state), []).append(i_letter)
         else:
           # TODO Check if identified
           for b_state in self.base:
-            if not self.apart(b_state, t_state, alphabet):
+            if not self.apart(b_state, next_state):
               try:
                 state_to = equiv_states[b_state]
               except KeyError:
                 states_to_link.setdefault(curr_t_state,{}).setdefault(b_state, []).append(letter)
+                states_to_link.setdefault((current_state, b_state), []).append(i_letter)
               break
         if state_to:
-          add_edge(
-            state_from=equiv_states[curr_t_state],
-            letter=letter,
-            output=curr_t_state.output_fun[letter],
-            state_to=state_to
-          )
+          self.add_edge(equiv_states[current_state], i_letter, current_state.output_fun[i_letter], state_to)
 
-    for state_form, state_to_dict in states_to_link.items():
-      for state_to, letter_list in state_to_dict.items():
-        for letter in letter_list:
-          add_edge(
-            state_from=equiv_states[state_form],
-            letter=letter,
-            output=state_form.output_fun[letter],
-            state_to=equiv_states[state_to]
-          )
+    for (state_form, state_to), i_list in states_to_link.items():
+        for i_letter in i_list:
+          self.add_edge(equiv_states[state_form], i_letter, state_form.output_fun[i_letter], equiv_states[state_to])
 
     for state in hypothesis.states:
       if len(state.output_fun) != len(alphabet):
