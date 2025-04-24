@@ -142,6 +142,7 @@ class LearningTree(MealyMachine):
       # Check if it is an existing edge
       if i_letter in curr_state.output_fun:
         assert curr_state.output_fun[i_letter] == o_letter
+        curr_state = curr_state.transitions[i_letter]
         continue
 
       # New edge
