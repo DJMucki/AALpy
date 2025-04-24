@@ -297,15 +297,19 @@ def run_Lsharp(sul: SUL, eq_oracle: Oracle):
   start_time = time.time()
   l_tree = LearningTree(sul, eq_oracle)
   while True:
+    base_len = len(l_tree.base)
+    tree_len = len(l_tree.states)
+
     l_tree.rule1()
     l_tree.rule2()
     l_tree.rule3()
 
-    hypothesis = l_tree.rule4()
-    if hypothesis:
-      total_time = time.time() - start_time
-      print(f'Total time: {total_time}')
-      return hypothesis
+    if base_len == len(l_tree.base) and tree_len == len(l_tree.states):
+      hypothesis = l_tree.rule4()
+      if hypothesis:
+        total_time = time.time() - start_time
+        print(f'Total time: {total_time}')
+        return hypothesis
 
 class AbstractVendingMachine(ABC):
 
