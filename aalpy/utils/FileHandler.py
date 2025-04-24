@@ -34,6 +34,8 @@ def _get_node(state, automaton_type):
             if state.is_base:
                 return Node(state.state_id, label=_wrap_label(state.state_id), style='filled' , color='gold')
             if state.is_frontier:
+                if state.identified:
+                    return Node(state.state_id, label=_wrap_label(state.identified.state_id), shape='doublecircle',  style='filled' , color='Red')
                 return Node(state.state_id, label=_wrap_label(state.state_id), style='filled' , color='Red')
         return Node(state.state_id, label=_wrap_label(state.state_id))
     if automaton_type == 'moore':

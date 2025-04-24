@@ -26,7 +26,7 @@ class LearningTreeState(MealyState):
     super().__init__(state_id)
     self.is_base = False
     self.is_frontier = False
-    self.is_complete = False
+    self.identified = False
 
 class MealyMachine(DeterministicAutomaton[MealyState[InputType, OutputType]]):
 
