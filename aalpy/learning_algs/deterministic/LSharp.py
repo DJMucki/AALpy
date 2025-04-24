@@ -7,12 +7,28 @@ from aalpy import MealyMachine, RandomWMethodEqOracle, run_Lstar, bisimilar, loa
 from aalpy.automata import LearningTreeState, MealyState
 from aalpy.base import SUL
 from aalpy.base import Oracle
-import logging
 
-logging.basicConfig(
-    level=logging.CRITICAL,
-    format='%(message)s'
-)
+import logging
+from functools import wraps
+
+# Logger setup
+logger = logging.getLogger("MyLogger")
+logger.setLevel(logging.WARN)
+
+ch = logging.StreamHandler()
+formatter = logging.Formatter('[%(funcName)s] %(message)s')
+ch.setFormatter(formatter)
+logger.addHandler(ch)
+
+# Decorator for auto start/end logs
+def log_function(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        logger.info(f"--- START {func.__name__.upper()} ---")
+        result = func(*args, **kwargs)
+        logger.info(f"--- END {func.__name__.upper()} ---")
+        return result
+    return wrapper
 
 class SymmetricMatrix:
   def __init__(self):
@@ -133,6 +149,7 @@ class LearningTree(MealyMachine):
             next_s2 = curr_s2.transitions[letter]
             to_explore.append((next_s1, next_s2, new_prefix))
 
+    logger.info(f"{state_0.state_id} # {state_1.state_id} : not apart")
     return None
 
   def add_edges(self, new_edges):
@@ -158,6 +175,7 @@ class LearningTree(MealyMachine):
     state_from.transitions[i_letter] = state_to
     state_from.output_fun[i_letter] = o_letter
 
+  @log_function
   def build_hypothesis(self, alphabet):
     equiv_states = {} # {tree_state : hypothesis_state}
     states_to_link = {} # {tree_state : {tree_state : letter}}
@@ -170,6 +188,7 @@ class LearningTree(MealyMachine):
     id_count = 0
     first_state = MealyState(f's{id_count}')
     hypothesis = MealyMachine(first_state, [first_state])
+    logger.info(f"Initial state added: {first_state.state_id}")
     equiv_states[self.initial_state] = first_state
     states_to_copy = [self.initial_state]
 
@@ -192,21 +211,26 @@ class LearningTree(MealyMachine):
           equiv_states[next_state] = new_state
           hypothesis.states.append(new_state)
           state_to = new_state
+          logger.info(f"Base state to add: {next_state.state_id} : {state_to.state_id}")
         elif next_state in self.identified_dict:
           identified_state = self.identified_dict[next_state]
           try:
             state_to = equiv_states[identified_state]
+            logger.info(f"Identified state to add: {next_state.state_id} : {state_to.state_id}")
           except KeyError:
             states_to_link.setdefault((current_state, identified_state), []).append(i_letter)
+            logger.info(f"Identified state to link: {next_state.state_id} : {identified_state.state_id}")
         else:
           # TODO Check if identified
           for b_state in self.base:
             if not self.apart(b_state, next_state):
               try:
                 state_to = equiv_states[b_state]
+                logger.info(f"Frontier state to add: {next_state.state_id} : {state_to.state_id}")
               except KeyError:
                 states_to_link.setdefault(curr_t_state,{}).setdefault(b_state, []).append(letter)
                 states_to_link.setdefault((current_state, b_state), []).append(i_letter)
+                logger.info(f"Frontier state to link: {next_state.state_id} : {b_state.state_id}")
               break
         if state_to:
           self.add_edge(equiv_states[current_state], i_letter, current_state.output_fun[i_letter], state_to)
