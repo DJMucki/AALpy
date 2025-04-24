@@ -254,7 +254,7 @@ class LearningTree(MealyMachine):
 
       not_apart_b_states = []
       for b_state in self.base:
-        if not self.apart(b_state, f_state, self.eq_oracle.alphabet):
+        if not self.apart(b_state, f_state):
           not_apart_b_states.append(b_state)
 
       # isolated
@@ -262,21 +262,26 @@ class LearningTree(MealyMachine):
 
       # identified
       if len(not_apart_b_states) == 1:
-        self.identified_dict[f_state] = not_apart_b_states.pop()
+        identified = not_apart_b_states.pop()
+        self.identified_dict[f_state] = identified
+        f_state.identified = identified
+        continue
 
       # learn
       b_state_0 = not_apart_b_states[0]
       b_state_1 = not_apart_b_states[1]
-      witness = self.apart(b_state_0, b_state_1, self.eq_oracle.alphabet)
+      witness = self.apart(b_state_0, b_state_1)
 
       io_response = self.SUL.io_query(self.access(f_state) + tuple(witness))
       self.add_edges(io_response)
 
       if len(not_apart_b_states) == 2:
-        if not self.apart(b_state_0, f_state, self.eq_oracle.alphabet):
+        if not self.apart(b_state_0, f_state):
           self.identified_dict[f_state] = b_state_0
+          f_state.identified = b_state_0
         else:
           self.identified_dict[f_state] = b_state_1
+          f_state.identified = b_state_1
 
   def rule4(self):
     hypothesis = self.build_hypothesis(self.eq_oracle.alphabet)
