@@ -322,14 +322,22 @@ class VendingMachineSUL(SUL):
 #   model = pickle.load(f)
 
 alphabet = ['A', 'B'] # , 'C', 'D', 'E', 'F'
-mealy = generate_random_mealy_machine(10, input_alphabet=alphabet, output_alphabet=['a', 'b']) #, 'c', 'd', 'e', 'f'
-sul_mealy = AutomatonSUL(mealy)
+mealy = generate_random_mealy_machine(10, input_alphabet=alphabet, output_alphabet=['a', 'b']) # , 'c', 'd', 'e', 'f'
+star_sul = AutomatonSUL(mealy)
+sharp_sul = AutomatonSUL(mealy)
 
 # sul = VendingMachineSUL(model)
-perf_oracle = PerfectKnowledgeEqOracle(alphabet, sul_mealy, mealy)
-# eq_oracle = RandomWMethodEqOracle(sul.alphabet, sul, 1000, 1000)
-l_star_automata = run_Lstar(perf_oracle.alphabet, sul_mealy, perf_oracle, 'mealy')
-# eq_oracle = RandomWMethodEqOracle(sul.alphabet, sul, 1000, 1000)
-lsharp_automata = run_Lsharp(sul_mealy, perf_oracle)
-lsharp_automata.visualize('l_sharp')
-print(bisimilar(mealy, lsharp_automata, return_cex=True))
+star_eq_oracle = RandomWMethodEqOracle(alphabet, star_sul, 1000, 1000)
+# eq_oracle = PerfectKnowledgeEqOracle(alphabet, sul, mealy)
+l_star_automata = run_Lstar(star_eq_oracle.alphabet, star_sul, star_eq_oracle, 'mealy', print_level=0)
+sharp_eq_oracle = RandomWMethodEqOracle(alphabet, sharp_sul, 1000, 1000)
+# eq_oracle = PerfectKnowledgeEqOracle(alphabet, sul, mealy)
+lsharp_automata = run_Lsharp(sharp_sul, sharp_eq_oracle)
+
+print(f"Differences between l_star and l_sharp learned automatons: {bisimilar(mealy, lsharp_automata, return_cex=True)}")
+
+print("SHARP data")
+print(f"Oracle queries = {sharp_eq_oracle.num_queries}. SUL queries = {sharp_sul.num_queries}")
+
+print("STAR data")
+print(f"Oracle queries = {star_eq_oracle.num_queries}. SUL queries = {star_sul.num_queries}")
