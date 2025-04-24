@@ -244,14 +244,14 @@ class LearningTree(MealyMachine):
 
   def rule2(self):
     for b_state in self.base:
-      difference = set(self.eq_oracle.alphabet) - set(b_state.transitions.keys())
+      missing_letters = set(self.eq_oracle.alphabet) - set(b_state.transitions.keys())
 
       # Check for missing edge
-      if len(difference) <= 0: continue
+      if len(missing_letters) <= 0: continue
 
       # Add missing edges
       access = self.access(b_state)
-      for letter in difference:
+      for letter in missing_letters:
         input_seq = access + (letter,)
         io_response = self.SUL.io_query(input_seq)
         self.add_edges(io_response)
@@ -364,10 +364,10 @@ star_sul = AutomatonSUL(mealy)
 sharp_sul = AutomatonSUL(mealy)
 
 # sul = VendingMachineSUL(model)
-star_eq_oracle = RandomWMethodEqOracle(alphabet, star_sul, 1000, 1000)
+# star_eq_oracle = RandomWMethodEqOracle(alphabet, star_sul, 1000, 1000)
 # star_eq_oracle = PerfectKnowledgeEqOracle(alphabet, star_sul, mealy)
-l_star_automata = run_Lstar(star_eq_oracle.alphabet, star_sul, star_eq_oracle, 'mealy', print_level=0)
-print("star finished")
+# l_star_automata = run_Lstar(star_eq_oracle.alphabet, star_sul, star_eq_oracle, 'mealy', print_level=0)
+# print("star finished")
 sharp_eq_oracle = RandomWMethodEqOracle(alphabet, sharp_sul, 1000, 1000)
 # sharp_eq_oracle = PerfectKnowledgeEqOracle(alphabet, sharp_sul, mealy)
 lsharp_automata = run_Lsharp(sharp_sul, sharp_eq_oracle)
