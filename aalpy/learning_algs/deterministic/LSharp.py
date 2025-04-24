@@ -178,12 +178,6 @@ class LearningTree(MealyMachine):
   @log_function
   def build_hypothesis(self, alphabet):
     equiv_states = {} # {tree_state : hypothesis_state}
-    states_to_link = {} # {tree_state : {tree_state : letter}}
-    count = 0
-
-    def add_edge(state_from, letter, output, state_to):
-      state_from.transitions[letter] = state_to
-      state_from.output_fun[letter] = output
     states_to_link = {} # {tuple(state_from, state_to) : [letter_1, letter_2, ...]}
     id_count = 0
     first_state = MealyState(f's{id_count}')
@@ -197,13 +191,6 @@ class LearningTree(MealyMachine):
 
       for i_letter, next_state in current_state.transitions.items():
         state_to = None
-        if t_state.is_base:
-          count += 1
-          new_h_state = MealyState(f's{count}')
-          missing_states.append(t_state)
-          equiv_states[t_state] = new_h_state
-          hypothesis.states.append(new_h_state)
-          state_to = new_h_state
         if next_state.is_base:
           id_count += 1
           new_state = MealyState(f's{id_count}')
@@ -221,14 +208,12 @@ class LearningTree(MealyMachine):
             states_to_link.setdefault((current_state, identified_state), []).append(i_letter)
             logger.info(f"Identified state to link: {next_state.state_id} : {identified_state.state_id}")
         else:
-          # TODO Check if identified
           for b_state in self.base:
             if not self.apart(b_state, next_state):
               try:
                 state_to = equiv_states[b_state]
                 logger.info(f"Frontier state to add: {next_state.state_id} : {state_to.state_id}")
               except KeyError:
-                states_to_link.setdefault(curr_t_state,{}).setdefault(b_state, []).append(letter)
                 states_to_link.setdefault((current_state, b_state), []).append(i_letter)
                 logger.info(f"Frontier state to link: {next_state.state_id} : {b_state.state_id}")
               break
