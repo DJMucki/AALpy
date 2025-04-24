@@ -83,14 +83,25 @@ class LearningTree(MealyMachine):
     self.states.append(state)
     return state
 
-  def add_to_base(self, b_state):
-    self.base.add(b_state)
-    b_state.is_base = True
+  def add_to_base(self, state):
+    self.base.add(state)
+    state.is_base = True
 
-    self.frontier.discard(b_state)
-    b_state.is_frontier = False
+    self.frontier.discard(state)
+    state.is_frontier = False
 
-    for f_state in b_state.transitions.values():
+    # Update identified_dict
+    self.identified_dict = {
+      f_state: b_state
+      for f_state, b_state in self.identified_dict.items()
+      if self.apart(f_state, state) and f_state is not state
+    }
+    for f_state in self.frontier:
+      if f_state not in self.identified_dict:
+        f_state.identified = None
+
+    # Update frontier
+    for f_state in state.transitions.values():
       self.add_to_frontier(f_state)
 
   def add_to_frontier(self, state):
