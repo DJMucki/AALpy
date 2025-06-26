@@ -83,7 +83,7 @@ class RandomWMethodEqOracle(Oracle):
         self.freq_dict = dict()
 
     def find_cex(self, hypothesis):
-
+        super().find_cex(hypothesis)
         if not hypothesis.characterization_set:
             hypothesis.characterization_set = hypothesis.compute_characterization_set()
             # fix for non-minimal intermediate hypothesis that can occur in KV

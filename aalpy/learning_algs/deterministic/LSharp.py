@@ -1,9 +1,6 @@
-import time
-import dill as pickle
-from abc import abstractmethod, ABC
+import random
 
-from aalpy import MealyMachine, RandomWMethodEqOracle, run_Lstar, bisimilar, load_automaton_from_file, \
-  PerfectKnowledgeEqOracle, generate_random_mealy_machine, AutomatonSUL
+from aalpy import MealyMachine
 from aalpy.automata import LearningTreeState, MealyState
 from aalpy.base import SUL
 from aalpy.base import Oracle
@@ -59,12 +56,6 @@ class SymmetricMatrix:
   def __str__(self):
     return str(self._data)
 
-# Brainstorm make list prioritize then implement
-# Count the queries
-# Writing
-#   Fix feedback
-#   Write about what we are talking, optimisations - what I have implemented/ what I have not implementedke
-
 class LearningTree(MealyMachine):
   def __init__(self, sul: SUL, eq_oracle: Oracle):
     self.eq_oracle = eq_oracle
@@ -74,6 +65,7 @@ class LearningTree(MealyMachine):
     self.frontier = set()
     self.identified_dict = {} # {f_state : b_state}
     self.apartness_dict = SymmetricMatrix() # {(state_a, state_b) : witness}
+    self.test_data = {'rule1':0, 'rule2':0, 'rule3':0, 'rule4':0, 'io_query':0, 'eq_query':0}
 
     initial_state = LearningTreeState(self.get_id())
     self.add_to_base(initial_state)
@@ -170,7 +162,8 @@ class LearningTree(MealyMachine):
 
       curr_state = n_state
 
-  def add_edge(self, state_from, i_letter, o_letter, state_to):
+  @staticmethod
+  def add_edge(state_from, i_letter, o_letter, state_to):
     logger.info(f"{state_from.state_id} : {i_letter}{o_letter} : {state_to.state_id}")
     state_from.transitions[i_letter] = state_to
     state_from.output_fun[i_letter] = o_letter
@@ -231,6 +224,7 @@ class LearningTree(MealyMachine):
     return hypothesis
 
   def rule1(self):
+    self.test_data['rule1'] += 1
     for f_state in self.frontier.copy():
       if not f_state.transitions: continue
 
@@ -243,6 +237,7 @@ class LearningTree(MealyMachine):
         self.add_to_base(f_state)
 
   def rule2(self):
+    self.test_data['rule2'] += 1
     for b_state in self.base:
       missing_letters = set(self.eq_oracle.alphabet) - set(b_state.transitions.keys())
 
@@ -254,9 +249,11 @@ class LearningTree(MealyMachine):
       for letter in missing_letters:
         input_seq = access + (letter,)
         io_response = self.SUL.io_query(input_seq)
+        self.test_data['io_query'] += 1
         self.add_edges(io_response)
 
   def rule3(self):
+    self.test_data['rule3'] += 1
     for f_state in self.frontier:
       if not f_state.transitions: continue
       if f_state in self.identified_dict: continue
@@ -282,6 +279,7 @@ class LearningTree(MealyMachine):
       witness = self.apart(b_state_0, b_state_1)
 
       io_response = self.SUL.io_query(self.access(f_state) + tuple(witness))
+      self.test_data['io_query'] += 1
       self.add_edges(io_response)
 
       if len(not_apart_b_states) == 2:
@@ -293,8 +291,16 @@ class LearningTree(MealyMachine):
           f_state.identified = b_state_1
 
   def rule4(self):
+    self.test_data['rule4'] += 1
+    if not self.base_complete():
+      return None
+
+    if not self.no_isolated_f_states():
+      return None
+
     hypothesis = self.build_hypothesis(self.eq_oracle.alphabet)
     cex = self.eq_oracle.find_cex(hypothesis)
+    self.test_data['eq_query'] += 1
 
     if not cex:
       return hypothesis
@@ -302,80 +308,51 @@ class LearningTree(MealyMachine):
     self.add_edges(self.SUL.io_query(cex))
     return None
 
+  def base_complete(self):
+    for b_state in self.base:
+      missing_letters = set(self.eq_oracle.alphabet) - set(b_state.transitions.keys())
+      if missing_letters:
+        return False
+    return True
+
+  def no_isolated_f_states(self):
+    for f_state in self.frontier:
+      not_apart_b_states = []
+      for b_state in self.base:
+        if not self.apart(b_state, f_state):
+          not_apart_b_states.append(b_state)
+
+      # isolated
+      if len(not_apart_b_states) == 0:
+        return False
+    return True
+
+FIX = True
 def run_Lsharp(sul: SUL, eq_oracle: Oracle):
-  start_time = time.time()
   l_tree = LearningTree(sul, eq_oracle)
+
   while True:
-    base_len = len(l_tree.base)
-    tree_len = len(l_tree.states)
+    if FIX: # FIX strategy
+      states_before = len(l_tree.states)
+      basis_before = len(l_tree.base)
+      l_tree.rule1()
+      l_tree.rule2()
+      l_tree.rule3()
+      if states_before == len(l_tree.states) and basis_before == len(l_tree.base):
+        hypothesis = l_tree.rule4()
+        if hypothesis:
+          return hypothesis, l_tree.test_data
 
-    l_tree.rule1()
-    l_tree.rule2()
-    l_tree.rule3()
-
-    if base_len == len(l_tree.base) and tree_len == len(l_tree.states):
-      hypothesis = l_tree.rule4()
-      if hypothesis:
-        total_time = time.time() - start_time
-        print(f'Total time: {total_time}')
-        return hypothesis
-
-class AbstractVendingMachine(ABC):
-
-    @abstractmethod
-    # user can add any coin (0.5, 1, 2)
-    # you can experiment with more to better understand how automata learning works, but it is not necessary
-    def add_coin(self, coin):
-        pass
-
-    @abstractmethod
-    # possible orders are 'coke', 'peanuts', 'water'
-    def push_button(self, order):
-        pass
-
-    @abstractmethod
-    def reset(self):
-        pass
-
-class VendingMachineSUL(SUL):
-  def __init__(self, vending_machine: AbstractVendingMachine):
-    super().__init__()
-    self.vendingMachine = vending_machine
-    self.alphabet = ['add_coin_0.5', 'add_coin_1', 'add_coin_2', 'get_coke', 'get_water', 'get_peanuts']
-
-  def pre(self):
-    self.vendingMachine.reset()
-
-  def post(self):
-    self.vendingMachine.reset()
-
-  def step(self, letter):
-    if 'add_coin_' in letter:
-      return self.vendingMachine.add_coin(float(letter.split('_')[-1]))
-    else:
-      return self.vendingMachine.push_button(letter.split('_')[-1])
-
-# with open("/home/mucki/Repos/qs-ss24/assignment_3/black_box_impl/vending_machine_tamim.pickle", 'rb') as f:
-#   model = pickle.load(f)
-
-alphabet = ['A', 'B'] # , 'C', 'D', 'E', 'F'
-mealy = generate_random_mealy_machine(15, input_alphabet=alphabet, output_alphabet=['a', 'b']) # , 'c', 'd', 'e', 'f'
-star_sul = AutomatonSUL(mealy)
-sharp_sul = AutomatonSUL(mealy)
-
-# sul = VendingMachineSUL(model)
-# star_eq_oracle = RandomWMethodEqOracle(alphabet, star_sul, 1000, 1000)
-# star_eq_oracle = PerfectKnowledgeEqOracle(alphabet, star_sul, mealy)
-# l_star_automata = run_Lstar(star_eq_oracle.alphabet, star_sul, star_eq_oracle, 'mealy', print_level=0)
-# print("star finished")
-sharp_eq_oracle = RandomWMethodEqOracle(alphabet, sharp_sul, 1000, 1000)
-# sharp_eq_oracle = PerfectKnowledgeEqOracle(alphabet, sharp_sul, mealy)
-lsharp_automata = run_Lsharp(sharp_sul, sharp_eq_oracle)
-
-print(f"Differences between l_star and l_sharp learned automatons: {bisimilar(mealy, lsharp_automata, return_cex=True)}")
-
-print("SHARP data")
-print(f"Oracle queries = {sharp_eq_oracle.num_queries}. SUL queries = {sharp_sul.num_queries}")
-
-print("STAR data")
-print(f"Oracle queries = {star_eq_oracle.num_queries}. SUL queries = {star_sul.num_queries}")
+    else: # RANDOM strategy
+      next_rule = random.randint(1, 4)
+      match next_rule:
+        case 1:
+          l_tree.rule1()
+        case 2:
+          l_tree.rule2()
+        case 3:
+          l_tree.rule3()
+        case 4:
+          hypothesis = l_tree.rule4()
+          if hypothesis:
+            return hypothesis, l_tree.test_data

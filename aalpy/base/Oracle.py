@@ -20,6 +20,7 @@ class Oracle(ABC):
         self.sul = sul
         self.num_queries = 0
         self.num_steps = 0
+        self.num_eq_queries = 0
 
     @abstractmethod
     def find_cex(self, hypothesis):
@@ -35,7 +36,7 @@ class Oracle(ABC):
 
             tuple or list containing counterexample inputs, None if no counterexample is found
         """
-        pass
+        self.num_eq_queries += 1
 
     def reset_hyp_and_sul(self, hypothesis):
         """
