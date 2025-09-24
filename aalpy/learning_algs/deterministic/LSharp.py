@@ -1,3 +1,4 @@
+from datetime import datetime
 import random
 
 from aalpy import MealyMachine
@@ -65,7 +66,9 @@ class LearningTree(MealyMachine):
     self.frontier = set()
     self.identified_dict = {} # {f_state : b_state}
     self.apartness_dict = SymmetricMatrix() # {(state_a, state_b) : witness}
-    self.test_data = {'rule1':0, 'rule2':0, 'rule3':0, 'rule4':0, 'io_query':0, 'eq_query':0}
+    self.test_data = {'rule1':0, 'rule2':0, 'rule3':0, 'rule4':0, 'io_query':0, 'eq_query':0, 'start_time': '', 'end_time': ''}
+    self.learned = False
+    self.cex_proc_dict = {} # f_state : b_state
 
     initial_state = LearningTreeState(self.get_id())
     self.add_to_base(initial_state)
@@ -74,7 +77,7 @@ class LearningTree(MealyMachine):
   def visualize(self, path='LearnedModel', file_type='pdf', display_same_state_transitions=True):
     MealyMachine(self.initial_state, self.states).visualize(path, file_type, display_same_state_transitions)
 
-  def access(self, state):
+  def access(self, state): 
     if state is self.initial_state:
       return tuple()
     else:
@@ -144,9 +147,15 @@ class LearningTree(MealyMachine):
     logger.info(f"{state_0.state_id} # {state_1.state_id} : not apart")
     return None
 
-  def add_edges(self, new_edges):
-    curr_state = self.initial_state
+  def add_edges(self, new_edges, curr_state = None):
+    if not curr_state:
+      curr_state = self.initial_state
+    
     for i_letter, o_letter in new_edges:
+
+      if curr_state in self.identified_dict:
+        self.identified_dict.pop(curr_state)
+        curr_state.identified = None
 
       # Check if it is an existing edge
       if i_letter in curr_state.output_fun:
@@ -168,8 +177,8 @@ class LearningTree(MealyMachine):
     state_from.transitions[i_letter] = state_to
     state_from.output_fun[i_letter] = o_letter
 
-  @log_function
   def build_hypothesis(self, alphabet):
+    self.cex_proc_dict.clear()
     equiv_states = {} # {tree_state : hypothesis_state}
     states_to_link = {} # {tuple(state_from, state_to) : [letter_1, letter_2, ...]}
     id_count = 0
@@ -184,6 +193,7 @@ class LearningTree(MealyMachine):
 
       for i_letter, next_state in current_state.transitions.items():
         state_to = None
+
         if next_state.is_base:
           id_count += 1
           new_state = MealyState(f's{id_count}')
@@ -191,24 +201,23 @@ class LearningTree(MealyMachine):
           equiv_states[next_state] = new_state
           hypothesis.states.append(new_state)
           state_to = new_state
-          logger.info(f"Base state to add: {next_state.state_id} : {state_to.state_id}")
+
+        # next_state is FRONTIER from here
         elif next_state in self.identified_dict:
           identified_state = self.identified_dict[next_state]
+          self.cex_proc_dict[next_state] = identified_state
           try:
             state_to = equiv_states[identified_state]
-            logger.info(f"Identified state to add: {next_state.state_id} : {state_to.state_id}")
           except KeyError:
             states_to_link.setdefault((current_state, identified_state), []).append(i_letter)
-            logger.info(f"Identified state to link: {next_state.state_id} : {identified_state.state_id}")
         else:
           for b_state in self.base:
             if not self.apart(b_state, next_state):
+              self.cex_proc_dict[next_state] = b_state
               try:
                 state_to = equiv_states[b_state]
-                logger.info(f"Frontier state to add: {next_state.state_id} : {state_to.state_id}")
               except KeyError:
                 states_to_link.setdefault((current_state, b_state), []).append(i_letter)
-                logger.info(f"Frontier state to link: {next_state.state_id} : {b_state.state_id}")
               break
         if state_to:
           self.add_edge(equiv_states[current_state], i_letter, current_state.output_fun[i_letter], state_to)
@@ -224,7 +233,6 @@ class LearningTree(MealyMachine):
     return hypothesis
 
   def rule1(self):
-    self.test_data['rule1'] += 1
     for f_state in self.frontier.copy():
       if not f_state.transitions: continue
 
@@ -234,10 +242,11 @@ class LearningTree(MealyMachine):
 
       # Check if f_state is isolated
       if len(self.base) - self.apartness_dict.count_keys_with(f_state) == 0:
+        self.learned = True
         self.add_to_base(f_state)
+        self.test_data['rule1'] += 1
 
   def rule2(self):
-    self.test_data['rule2'] += 1
     for b_state in self.base:
       missing_letters = set(self.eq_oracle.alphabet) - set(b_state.transitions.keys())
 
@@ -245,15 +254,16 @@ class LearningTree(MealyMachine):
       if len(missing_letters) <= 0: continue
 
       # Add missing edges
+      self.learned = True
       access = self.access(b_state)
       for letter in missing_letters:
         input_seq = access + (letter,)
         io_response = self.SUL.io_query(input_seq)
         self.test_data['io_query'] += 1
         self.add_edges(io_response)
+        self.test_data['rule2'] += 1
 
   def rule3(self):
-    self.test_data['rule3'] += 1
     for f_state in self.frontier:
       if not f_state.transitions: continue
       if f_state in self.identified_dict: continue
@@ -271,9 +281,12 @@ class LearningTree(MealyMachine):
         identified = not_apart_b_states.pop()
         self.identified_dict[f_state] = identified
         f_state.identified = identified
+        self.learned = True
         continue
 
       # learn
+      self.learned = True
+      self.test_data['rule3'] += 1
       b_state_0 = not_apart_b_states[0]
       b_state_1 = not_apart_b_states[1]
       witness = self.apart(b_state_0, b_state_1)
@@ -291,13 +304,13 @@ class LearningTree(MealyMachine):
           f_state.identified = b_state_1
 
   def rule4(self):
-    self.test_data['rule4'] += 1
     if not self.base_complete():
       return None
 
     if not self.no_isolated_f_states():
       return None
 
+    self.test_data['rule4'] += 1
     hypothesis = self.build_hypothesis(self.eq_oracle.alphabet)
     cex = self.eq_oracle.find_cex(hypothesis)
     self.test_data['eq_query'] += 1
@@ -305,8 +318,26 @@ class LearningTree(MealyMachine):
     if not cex:
       return hypothesis
 
-    self.add_edges(self.SUL.io_query(cex))
+    self.proc_counter_ex(list(cex))
+
     return None
+
+  def proc_counter_ex(self, cex):
+    curr_t = self.initial_state
+    flag = True
+
+    while cex:
+      if flag:
+        io_list = self.SUL.io_query(self.access(curr_t) + tuple(cex))
+        self.add_edges(io_list)
+        flag = False
+
+      i_letter = cex.pop(0)
+      curr_t = curr_t.transitions[i_letter]
+      
+      if curr_t in self.cex_proc_dict.keys():
+        flag = True
+        curr_t = self.cex_proc_dict[curr_t]
 
   def base_complete(self):
     for b_state in self.base:
@@ -327,20 +358,19 @@ class LearningTree(MealyMachine):
         return False
     return True
 
-FIX = True
-def run_Lsharp(sul: SUL, eq_oracle: Oracle):
+def run_Lsharp(sul: SUL, eq_oracle: Oracle, fix_strategy: bool = True):
   l_tree = LearningTree(sul, eq_oracle)
-
+  l_tree.test_data['start_time'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
   while True:
-    if FIX: # FIX strategy
-      states_before = len(l_tree.states)
-      basis_before = len(l_tree.base)
+    if fix_strategy:# FIX strategy
+      l_tree.learned = False
       l_tree.rule1()
       l_tree.rule2()
       l_tree.rule3()
-      if states_before == len(l_tree.states) and basis_before == len(l_tree.base):
+      if not l_tree.learned:
         hypothesis = l_tree.rule4()
         if hypothesis:
+          l_tree.test_data['end_time'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
           return hypothesis, l_tree.test_data
 
     else: # RANDOM strategy
@@ -355,4 +385,6 @@ def run_Lsharp(sul: SUL, eq_oracle: Oracle):
         case 4:
           hypothesis = l_tree.rule4()
           if hypothesis:
+            l_tree.test_data['end_time'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             return hypothesis, l_tree.test_data
+          

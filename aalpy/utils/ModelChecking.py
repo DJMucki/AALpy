@@ -1,5 +1,6 @@
 import itertools as it
 import os
+import random
 import re
 from collections import defaultdict
 from queue import Queue
@@ -244,6 +245,7 @@ def bisimilar(a1: DeterministicAutomaton, a2: DeterministicAutomaton, return_cex
         object:
     """
 
+    random.seed(0xDEADBEEF)
     # TODO allow states as inputs instead of automata
     if a1.__class__ != a2.__class__:
         raise ValueError("tried to check bisimilarity of different automaton types")
@@ -256,13 +258,14 @@ def bisimilar(a1: DeterministicAutomaton, a2: DeterministicAutomaton, return_cex
         raise NotImplementedError(
             f"bisimilarity is not implemented for {a1.__class__.__name__}. Supported: {', '.join(t.__name__ for t in supported_automaton_types)}")
 
-    to_check: Queue[Tuple[AutomatonState, AutomatonState]] = Queue()
-    to_check.put((a1.initial_state, a2.initial_state))
+    to_check: list[Tuple[AutomatonState, AutomatonState]] = [(a1.initial_state, a2.initial_state)]
     requirements = dict()
     requirements[(a1.initial_state, a2.initial_state)] = []
 
-    while not to_check.empty():
-        s1, s2 = to_check.get()
+    while to_check:
+        choise = random.choice(to_check)
+        to_check.remove(choise)
+        s1, s2 = choise
 
         # check output equivalence for Dfa / Moore
         if (isinstance(s1, DfaState)) and s1.is_accepting != s2.is_accepting:
@@ -277,11 +280,11 @@ def bisimilar(a1: DeterministicAutomaton, a2: DeterministicAutomaton, return_cex
             if (not common) or (isinstance(s1, MealyState) and s1.output_fun[t] != s2.output_fun[t]) :
                 return requirements[(s1, s2)] + [t] if return_cex else False
 
-        for t in t1.keys():
+        for t in random.sample(list(t1.keys()), k=len(t1)):
             c1, c2 = t1[t], t2[t]
             if (c1, c2) not in requirements:
                 requirements[(c1, c2)] = requirements[(s1, s2)] + [t]
-                to_check.put((c1, c2))
+                to_check.append((c1, c2))
 
     return None if return_cex else True
 

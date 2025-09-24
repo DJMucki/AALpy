@@ -24,9 +24,9 @@ class LSharpState(MealyState):
 class LearningTreeState(MealyState):
   def __init__(self, state_id):
     super().__init__(state_id)
-    self.is_base = False
-    self.is_frontier = False
-    self.identified = False
+    self.is_base: bool = False
+    self.is_frontier: bool = False
+    self.identified: LearningTreeState | None = None
 
 class MealyMachine(DeterministicAutomaton[MealyState[InputType, OutputType]]):
 

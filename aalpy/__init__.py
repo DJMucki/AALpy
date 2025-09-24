@@ -34,10 +34,11 @@ from .learning_algs import (
     run_JAlergia,
     run_KV,
     run_Lstar,
+    run_Lsharp,
     run_non_det_Lstar,
     run_RPNI,
     run_stochastic_Lstar,
-    run_PAPNI
+    run_PAPNI,
 )
 from .oracles import (
     BreadthFirstExplorationEqOracle,
